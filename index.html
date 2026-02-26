@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Voice Chat - Direct Link</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 450px;
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+        
+        .status-box {
+            background: #f0f4f8;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .status {
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        
+        .waiting {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .link-box {
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        
+        .link-url {
+            background: #f5f5f5;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            word-break: break-all;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin: 5px 0;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .call-btn {
+            background: #28a745;
+            font-size: 20px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        
+        .call-btn.active {
+            background: #dc3545;
+        }
+        
+        .participants {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            gap: 10px;
+        }
+        
+        .participant {
+            flex: 1;
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+        
+        .participant .name {
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .participant .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        .online {
+            background: #28a745;
+        }
+        
+        .offline {
+            background: #dc3545;
+        }
+        
+        .waiting-dot {
+            background: #ffc107;
+        }
+        
+        .mic-level {
+            margin: 15px 0;
+        }
+        
+        .mic-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        
+        .mic-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #28a745, #667eea);
+            transition: width 0.1s;
+        }
+        
+        .instructions {
+            background: #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 Simple Voice Chat</h1>
+        
+        <div class="status-box">
+            <div class="status waiting" id="status">
+                ⏳ Waiting for friend to join...
+            </div>
+            
+            <div class="link-box">
+                <div style="font-weight: bold; margin-bottom: 10px;">📋 YOUR PUBLIC LINK:</div>
+                <div class="link-url" id="publicLink" onclick="this.select()">Generating link...</div>
+                <button id="copyLinkBtn">📋 Copy Link</button>
+                <p style="margin-top: 10px; color: #666; font-size: 13px;">👇 Ye link friend ko bhejo, woh direct join ho jayega</p>
+            </div>
+            
+            <div style="text-align: center; margin: 10px 0; font-weight: bold;" id="visitorCount">
+                👤 Connected: You only
+            </div>
+        </div>
+        
+        <button class="call-btn" id="callBtn" disabled>🔴 START CALL</button>
+        
+        <div class="participants">
+            <div class="participant">
+                <div>👤</div>
+                <div class="name">You</div>
+                <div><span class="status-dot online"></span> Connected</div>
+            </div>
+            <div class="participant">
+                <div>👥</div>
+                <div class="name">Friend</div>
+                <div><span class="status-dot waiting-dot" id="friendStatus"></span> <span id="friendText">Waiting...</span></div>
+            </div>
+        </div>
+        
+        <div class="mic-level">
+            <div style="display: flex; justify-content: space-between;">
+                <span>🎤 Microphone</span>
+                <span id="micPercent">0%</span>
+            </div>
+            <div class="mic-bar">
+                <div class="mic-fill" id="micFill"></div>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <strong>📱 HOW TO USE:</strong><br>
+            1. Copy the link above ☝️<br>
+            2. Send to friend on WhatsApp<br>
+            3. Friend opens the link<br>
+            4. Both click "START CALL"<br>
+            5. Start talking! 🎉
+        </div>
+        
+        <div class="footer">
+            Direct Voice Chat • No login • No ID required
+        </div>
+    </div>
+
+    <script>
+        // ========== SIMPLE PEER-TO-PEER VOICE CHAT ==========
+        
+        // Configuration
+        const config = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+        
+        // Global variables
+        let peerConnection = null;
+        let localStream = null;
+        let remoteStream = null;
+        let isCaller = false;
+        let isInCall = false;
+        let roomId = null;
+        let otherUserConnected = false;
+        
+        // DOM elements
+        const statusEl = document.getElementById('status');
+        const publicLinkEl = document.getElementById('publicLink');
+        const copyLinkBtn = document.getElementById('copyLinkBtn');
+        const callBtn = document.getElementById('callBtn');
+        const visitorCountEl = document.getElementById('visitorCount');
+        const friendStatusEl = document.getElementById('friendStatus');
+        const friendTextEl = document.getElementById('friendText');
+        const micFillEl = document.getElementById('micFill');
+        const micPercentEl = document.getElementById('micPercent');
+        
+        // ===== GENERATE UNIQUE ROOM ID =====
+        function generateRoomId() {
+            const adjectives = ['happy', 'smart', 'cool', 'wild', 'brave', 'sunny', 'quick'];
+            const nouns = ['tiger', 'eagle', 'panda', 'wolf', 'lion', 'hawk', 'bear'];
+            const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+            const noun = nouns[Math.floor(Math.random() * nouns.length)];
+            const num = Math.floor(Math.random() * 1000);
+            return `${adj}-${noun}-${num}`;
+        }
+        
+        // ===== GET ROOM ID FROM URL =====
+        function getRoomFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('room');
+        }
+        
+        // ===== GENERATE PUBLIC LINK =====
+        function updatePublicLink() {
+            const link = window.location.href.split('?')[0] + '?room=' + roomId;
+            publicLinkEl.textContent = link;
+        }
+        
+        // ===== INITIALIZE MICROPHONE =====
+        async function initMicrophone() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true
+                    }, 
+                    video: false 
+                });
+                
+                // Visualize mic level
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const analyser = audioContext.createAnalyser();
+                const microphone = audioContext.createMediaStreamSource(localStream);
+                microphone.connect(analyser);
+                analyser.fftSize = 256;
+                
+                const dataArray = new Uint8Array(analyser.frequencyBinCount);
+                
+                function updateMicLevel() {
+                    if (localStream && localStream.active) {
+                        analyser.getByteFrequencyData(dataArray);
+                        const sum = dataArray.reduce((a, b) => a + b, 0);
+                        const avg = sum / dataArray.length;
+                        const percent = (avg / 255) * 100;
+                        micFillEl.style.width = percent + '%';
+                        micPercentEl.textContent = Math.round(percent) + '%';
+                    }
+                    requestAnimationFrame(updateMicLevel);
+                }
+                updateMicLevel();
+                
+                return true;
+            } catch (err) {
+                alert('Microphone access dena hoga! Settings check karo.');
+                return false;
+            }
+        }
+        
+        // ===== CREATE PEER CONNECTION =====
+        function createPeerConnection() {
+            peerConnection = new RTCPeerConnection(config);
+            
+            // Add local stream
+            if (localStream) {
+                localStream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, localStream);
+                });
+            }
+            
+            // Handle remote stream
+            peerConnection.ontrack = (event) => {
+                remoteStream = event.streams[0];
+                otherUserConnected = true;
+                updateUIForConnected();
+            };
+            
+            // Handle connection state
+            peerConnection.onconnectionstatechange = () => {
+                if (peerConnection.connectionState === 'connected') {
+                    isInCall = true;
+                    callBtn.textContent = '🔴 END CALL';
+                    callBtn.classList.add('active');
+                    statusEl.textContent = '🎤 Call active - Bol sakte ho!';
+                    statusEl.className = 'status connected';
+                } else if (peerConnection.connectionState === 'disconnected') {
+                    isInCall = false;
+                    callBtn.textContent = '🔴 START CALL';
+                    callBtn.classList.remove('active');
+                }
+            };
+        }
+        
+        // ===== UPDATE UI WHEN CONNECTED =====
+        function updateUIForConnected() {
+            friendStatusEl.className = 'status-dot online';
+            friendTextEl.textContent = 'Connected!';
+            visitorCountEl.innerHTML = '👥 Connected: You + Friend';
+            statusEl.textContent = '✅ Friend connected! Call start karo!';
+            statusEl.className = 'status connected';
+            callBtn.disabled = false;
+        }
+        
+        // ===== SETUP SIGNALING =====
+        function setupSignaling() {
+            // Listen for other user joining
+            window.addEventListener('storage', (e) => {
+                if (e.key === roomId + '_joined') {
+                    // Other user joined
+                    if (!peerConnection) {
+                        isCaller = true;
+                        createPeerConnection();
+                        
+                        // Create and send offer
+                        setTimeout(async () => {
+                            const offer = await peerConnection.createOffer();
+                            await peerConnection.setLocalDescription(offer);
+                            localStorage.setItem(roomId + '_offer', JSON.stringify(offer));
+                        }, 1000);
+                    }
+                    
+                    updateUIForConnected();
+                }
+                
+                if (e.key === roomId + '_offer' && e.newValue && !isCaller) {
+                    // Received offer, create answer
+                    if (!peerConnection) {
+                        createPeerConnection();
+                        
+                        const offer = JSON.parse(e.newValue);
+                        peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
+                            .then(() => peerConnection.createAnswer())
+                            .then(answer => peerConnection.setLocalDescription(answer))
+                            .then(() => {
+                                localStorage.setItem(roomId + '_answer', JSON.stringify(peerConnection.localDescription));
+                            });
+                    }
+                }
+                
+                if (e.key === roomId + '_answer' && e.newValue && isCaller) {
+                    // Received answer
+                    const answer = JSON.parse(e.newValue);
+                    peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+                }
+            });
+            
+            // Let others know we're here
+            if (!getRoomFromUrl()) {
+                // I'm the creator
+                setTimeout(() => {
+                    localStorage.setItem(roomId + '_created', 'true');
+                }, 500);
+            } else {
+                // I'm joining
+                localStorage.setItem(roomId + '_joined', Date.now().toString());
+            }
+        }
+        
+        // ===== START THE APP =====
+        async function startApp() {
+            // Get or create room ID
+            const urlRoom = getRoomFromUrl();
+            if (urlRoom) {
+                roomId = urlRoom;
+                isCaller = false;
+            } else {
+                roomId = generateRoomId();
+                isCaller = true;
+            }
+            
+            // Update link
+            updatePublicLink();
+            
+            // Initialize mic
+            await initMicrophone();
+            
+            // Setup signaling
+            setupSignaling();
+            
+            // Check if other user already here
+            if (localStorage.getItem(roomId + '_created')) {
+                // Room exists, other user might join soon
+            }
+        }
+        
+        // ===== COPY LINK =====
+        copyLinkBtn.onclick = () => {
+            navigator.clipboard.writeText(publicLinkEl.textContent).then(() => {
+                copyLinkBtn.textContent = '✅ Copied!';
+                setTimeout(() => {
+                    copyLinkBtn.textContent = '📋 Copy Link';
+                }, 2000);
+            });
+        };
+        
+        // ===== CALL BUTTON =====
+        callBtn.onclick = async () => {
+            if (!isInCall) {
+                if (!peerConnection) {
+                    createPeerConnection();
+                }
+                
+                if (isCaller) {
+                    const offer = await peerConnection.createOffer();
+                    await peerConnection.setLocalDescription(offer);
+                    localStorage.setItem(roomId + '_offer', JSON.stringify(offer));
+                }
+            } else {
+                // End call
+                if (peerConnection) {
+                    peerConnection.close();
+                    peerConnection = null;
+                }
+                isInCall = false;
+                callBtn.textContent = '🔴 START CALL';
+                callBtn.classList.remove('active');
+            }
+        };
+        
+        // ===== CLEANUP =====
+        window.onbeforeunload = () => {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+            if (peerConnection) {
+                peerConnection.close();
+            }
+        };
+        
+        // Start the app
+        startApp();
+    </script>
+</body>
+</html>
